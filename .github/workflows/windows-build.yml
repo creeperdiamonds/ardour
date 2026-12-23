@@ -91,10 +91,17 @@ jobs:
           export CCACHE_DIR="D:/a/_temp/ccache"
           mkdir -p "$CCACHE_DIR"
           ccache --max-size=2G
+          # waf's compiler check does a literal executable lookup, so
+          # "ccache gcc" (with a space) as CC breaks detection. Shim
+          # ccache as gcc/g++ themselves instead, ahead of the real ones.
+          mkdir -p /tmp/ccache-shim
+          cp /ucrt64/bin/ccache.exe /tmp/ccache-shim/gcc.exe
+          cp /ucrt64/bin/ccache.exe /tmp/ccache-shim/g++.exe
+          export PATH="/tmp/ccache-shim:$PATH"
           which gcc g++
           gcc --version
-          export CC="ccache gcc"
-          export CXX="ccache g++"
+          export CC=gcc
+          export CXX=g++
           ./waf configure \
             --check-c-compiler=gcc \
             --check-cxx-compiler=g++ \
@@ -109,8 +116,11 @@ jobs:
       - name: Build
         run: |
           set -e
-          export PATH="/ucrt64/bin:$PATH"
           export CCACHE_DIR="D:/a/_temp/ccache"
+          mkdir -p /tmp/ccache-shim
+          cp /ucrt64/bin/ccache.exe /tmp/ccache-shim/gcc.exe
+          cp /ucrt64/bin/ccache.exe /tmp/ccache-shim/g++.exe
+          export PATH="/tmp/ccache-shim:/ucrt64/bin:$PATH"
           ./waf -j$(nproc)
           ccache --show-stats
 
