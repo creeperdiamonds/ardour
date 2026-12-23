@@ -91,7 +91,8 @@ jobs:
             --no-dr-mingw \
             --cxx17 \
             --ptformat \
-            --prefix=/ucrt64
+            --prefix=/ucrt64 \
+          || { echo "===== config.log ====="; cat build/config.log; exit 1; }
 
       - name: Build
         run: |
