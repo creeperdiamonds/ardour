@@ -69,6 +69,9 @@ jobs:
       - name: Configure
         run: |
           set -e
+          export PATH="/ucrt64/bin:$PATH"
+          which gcc g++
+          gcc --version
           export CC=gcc
           export CXX=g++
           ./waf configure \
