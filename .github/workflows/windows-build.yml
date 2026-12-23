@@ -62,8 +62,6 @@ jobs:
             mingw-w64-ucrt-x86_64-cmake
             mingw-w64-ucrt-x86_64-libusb
             mingw-w64-ucrt-x86_64-libjpeg-turbo
-            mingw-w64-ucrt-x86_64-lrdf
-            mingw-w64-ucrt-x86_64-raptor
             mingw-w64-ucrt-x86_64-python
 
       # The Ardour forum's MSYS2 build thread (112412) notes lilv's and
@@ -96,6 +94,7 @@ jobs:
             --configdir=share \
             --no-execstack \
             --no-dr-mingw \
+            --no-lrdf \
             --cxx17 \
             --ptformat \
             --prefix=/ucrt64 \
