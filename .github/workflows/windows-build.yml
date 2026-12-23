@@ -95,6 +95,7 @@ jobs:
             --no-execstack \
             --no-dr-mingw \
             --no-lrdf \
+            --windows-key=Mod4 \
             --cxx17 \
             --ptformat \
             --prefix=/ucrt64 \
