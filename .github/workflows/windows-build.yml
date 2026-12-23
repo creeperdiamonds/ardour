@@ -69,7 +69,11 @@ jobs:
       - name: Configure
         run: |
           set -e
+          export CC=gcc
+          export CXX=g++
           ./waf configure \
+            --check-c-compiler=gcc \
+            --check-cxx-compiler=g++ \
             --dist-target=mingw \
             --configdir=share \
             --no-execstack \
