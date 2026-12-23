@@ -18,6 +18,23 @@ jobs:
         with:
           submodules: recursive
 
+      - name: Cache MSYS2 packages
+        uses: actions/cache@v4
+        with:
+          path: D:\a\_temp\msys64\var\cache\pacman\pkg
+          key: msys2-pkgcache-ucrt64-${{ hashFiles('.github/workflows/windows-build.yml') }}
+          restore-keys: |
+            msys2-pkgcache-ucrt64-
+
+      - name: Cache ccache object store
+        uses: actions/cache@v4
+        with:
+          path: D:\a\_temp\ccache
+          key: ccache-ucrt64-${{ github.ref_name }}-${{ github.sha }}
+          restore-keys: |
+            ccache-ucrt64-${{ github.ref_name }}-
+            ccache-ucrt64-
+
       - name: Set up MSYS2 (UCRT64)
         uses: msys2/setup-msys2@v2
         with:
@@ -28,6 +45,7 @@ jobs:
             unzip
             make
             mingw-w64-ucrt-x86_64-toolchain
+            mingw-w64-ucrt-x86_64-ccache
             mingw-w64-ucrt-x86_64-boost
             mingw-w64-ucrt-x86_64-glib2
             mingw-w64-ucrt-x86_64-glibmm
@@ -70,10 +88,13 @@ jobs:
         run: |
           set -e
           export PATH="/ucrt64/bin:$PATH"
+          export CCACHE_DIR="D:/a/_temp/ccache"
+          mkdir -p "$CCACHE_DIR"
+          ccache --max-size=2G
           which gcc g++
           gcc --version
-          export CC=gcc
-          export CXX=g++
+          export CC="ccache gcc"
+          export CXX="ccache g++"
           ./waf configure \
             --check-c-compiler=gcc \
             --check-cxx-compiler=g++ \
@@ -86,7 +107,12 @@ jobs:
             --prefix=/ucrt64
 
       - name: Build
-        run: ./waf -j$(nproc)
+        run: |
+          set -e
+          export PATH="/ucrt64/bin:$PATH"
+          export CCACHE_DIR="D:/a/_temp/ccache"
+          ./waf -j$(nproc)
+          ccache --show-stats
 
       - name: Package portable zip
         run: |
