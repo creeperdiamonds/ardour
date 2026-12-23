@@ -80,8 +80,12 @@ jobs:
           export PATH="/ucrt64/bin:$PATH"
           which gcc g++
           gcc --version
-          export CC=gcc
-          export CXX=g++
+          # waf's native-Windows-Python find_program resolves the directory
+          # listing to gcc.exe but then validates os.access() against the
+          # bare 'gcc' path (no extension), which doesn't exist, failing
+          # with "not executable". Giving the literal .exe filename sidesteps it.
+          export CC=gcc.exe
+          export CXX=g++.exe
           ./waf configure \
             --check-c-compiler=gcc \
             --check-cxx-compiler=g++ \
