@@ -157,10 +157,22 @@ jobs:
             fi
           done
 
-          ARDOUR_EXE=$(basename "$(ls dist/${DIST}/app/bin/ardour-*.exe | head -1)")
+          # The real native Windows binary is installed under
+          # lib/ardour9/ (next to its category plugin DLLs), not bin/ -
+          # bin/ardour9 there is a POSIX shell wrapper that needs an MSYS
+          # shell and hardcodes the CI runner's own absolute path, so it
+          # is useless outside the runner. Launch the .exe directly, with
+          # PATH extended so it finds the third-party runtime DLLs that
+          # were merged into app/bin (glib, gtk, pango, etc.).
+          ARDOUR_EXE=$(basename "$(ls dist/${DIST}/app/lib/ardour9/ardour-*.exe | head -1)")
+          if [ -z "$ARDOUR_EXE" ]; then
+            echo "::error::Could not find the ardour-*.exe binary under app/lib/ardour9 - refusing to write a broken RUN-ARDOUR.bat."
+            exit 1
+          fi
           cat > "dist/${DIST}/RUN-ARDOUR.bat" <<EOF
           @echo off
-          start "" "%~dp0app\\bin\\${ARDOUR_EXE}"
+          set "PATH=%~dp0app\\bin;%~dp0app\\lib\\ardour9;%PATH%"
+          start "" "%~dp0app\\lib\\ardour9\\${ARDOUR_EXE}"
           EOF
 
           cd dist
