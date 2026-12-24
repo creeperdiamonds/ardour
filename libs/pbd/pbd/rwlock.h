@@ -70,12 +70,7 @@ private:
 #ifdef MINGW_NATIVE_TLS
 # define _count count_ref()
 #endif
-	// LIBPBD_API: on MinGW/Windows, a static (thread_local) data member of
-	// a class without an explicit dllexport/dllimport annotation isn't
-	// visible across the DLL boundary - libardour.dll linking against
-	// libpbd.dll then fails with "undefined reference to _count". Linux
-	// doesn't need this (default symbol visibility already exports it).
-	class LIBPBD_API shared_recursive_mutex : public std::shared_mutex
+	class shared_recursive_mutex : public std::shared_mutex
 	{
 	public:
 		void lock_shared ()
