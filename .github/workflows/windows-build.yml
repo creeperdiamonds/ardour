@@ -121,9 +121,12 @@ jobs:
           DIST=ardour-windows-${VER}
           mkdir -p "dist/${DIST}/app"
 
-          # Staged install: stage/ucrt64/{bin,lib,share}/... with Ardour's
-          # own binaries/resources alongside everything waf install pulled in.
-          cp -r stage/ucrt64/* "dist/${DIST}/app/"
+          # --destdir nests the resolved absolute --prefix path underneath
+          # (including MSYS2's own internal mount path), not a plain
+          # "stage/ucrt64" - so find the real install root by locating the
+          # ucrt64 dir waf actually populated with an ardour9 share tree.
+          INSTALL_ROOT=$(find stage -maxdepth 6 -type d -name ardour9 -path "*/share/ardour9" | head -1 | sed 's#/share/ardour9$##')
+          cp -r "${INSTALL_ROOT}"/* "dist/${DIST}/app/"
 
           # Bundle the full UCRT64 runtime so every third-party DLL Ardour
           # links against is present too (hand-picking DLLs has been the
