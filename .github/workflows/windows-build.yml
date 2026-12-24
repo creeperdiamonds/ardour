@@ -20,14 +20,6 @@ jobs:
           fetch-depth: 0
           fetch-tags: true
 
-      - name: Cache MSYS2 packages
-        uses: actions/cache@v4
-        with:
-          path: D:\a\_temp\msys64\var\cache\pacman\pkg
-          key: msys2-pkgcache-ucrt64-${{ hashFiles('.github/workflows/windows-build.yml') }}
-          restore-keys: |
-            msys2-pkgcache-ucrt64-
-
       - name: Set up MSYS2 (UCRT64)
         uses: msys2/setup-msys2@v2
         with:
