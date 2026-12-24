@@ -18,7 +18,9 @@
 
 #pragma once
 
+#include <map>
 #include <shared_mutex>
+#include <thread>
 
 #include "pbd/libpbd_visibility.h"
 
@@ -67,29 +69,28 @@ public:
 	}
 
 private:
-#ifdef MINGW_NATIVE_TLS
-# define _count count_ref()
-#endif
 	class shared_recursive_mutex : public std::shared_mutex
 	{
 	public:
 		void lock_shared ()
 		{
-			if (_count > 0) {
-				++_count;
+			std::thread::id id = std::this_thread::get_id ();
+			if (_count[id] > 0) {
+				++_count[id];
 			} else {
 				std::shared_mutex::lock_shared ();
-				_count = 1;
+				_count[id] = 1;
 			}
 		}
 
 		bool try_lock_shared ()
 		{
-			if (_count > 0) {
-				++_count;
+			std::thread::id id = std::this_thread::get_id ();
+			if (_count[id] > 0) {
+				++_count[id];
 				return true;
 			} else if (std::shared_mutex::try_lock_shared ()) {
-				_count = 1;
+				_count[id] = 1;
 				return true;
 			} else {
 				return false;
@@ -98,24 +99,17 @@ private:
 
 		void unlock_shared ()
 		{
-			if (_count > 1) {
-				--_count;
+			std::thread::id id = std::this_thread::get_id ();
+			if (_count[id] > 1) {
+				--_count[id];
 			} else {
-				_count = 0;
+				_count[id] = 0;
 				std::shared_mutex::unlock_shared ();
 			}
 		}
 
 	private:
-#ifdef MINGW_NATIVE_TLS
-# undef _count
-		static thread_local unsigned int _count;
-		inline unsigned int& count_ref () {
-			return _count;
-		}
-#else
-		static thread_local unsigned int _count;
-#endif
+		std::map<std::thread::id, unsigned int> _count;
 	};
 
 	RWLock (const RWLock&)            = delete;
