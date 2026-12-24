@@ -108,30 +108,44 @@ jobs:
           export PATH="/ucrt64/bin:$PATH"
           ./waf -j$(nproc)
 
+      - name: Install (stage a relocatable tree)
+        run: |
+          set -e
+          export PATH="/ucrt64/bin:$PATH"
+          # A bare build/ tree is missing Ardour's own runtime resources
+          # (themes, icons, fonts, splash, ardour9 data) and scatters its
+          # internal DLLs (libwidgets, libaaf, etc.) across libs/*/ -
+          # waf install lays all of that out next to the binary the way
+          # Ardour's own relative resource search (exe-dir/share/ardour9,
+          # exe-dir/*.dll) expects. We stage it instead of installing to
+          # the real /ucrt64 so the zip is self-contained.
+          ./waf install --destdir=stage
+
       - name: Package portable zip
         run: |
           set -e
           export PATH="/ucrt64/bin:$PATH"
           VER=$(git describe --tags --always)
           DIST=ardour-windows-${VER}
-          mkdir -p "dist/${DIST}"
+          mkdir -p "dist/${DIST}/app"
 
-          # App build output (binaries, GUI resources, locales, etc).
-          cp -r build/* "dist/${DIST}/" 2>/dev/null || true
+          # Staged install: stage/ucrt64/{bin,lib,share}/... with Ardour's
+          # own binaries/resources alongside everything waf install pulled in.
+          cp -r stage/ucrt64/* "dist/${DIST}/app/"
 
-          # Bundle the full UCRT64 runtime so every DLL Ardour links
-          # against is present, since hand-picking DLLs has been the
-          # recurring "builds but won't launch" failure mode reported
-          # on the Ardour forum's MSYS2 thread.
-          mkdir -p "dist/${DIST}/ucrt64-runtime"
-          cp -r /ucrt64/bin "dist/${DIST}/ucrt64-runtime/"
-          cp -r /ucrt64/lib "dist/${DIST}/ucrt64-runtime/" 2>/dev/null || true
-          cp -r /ucrt64/share "dist/${DIST}/ucrt64-runtime/" 2>/dev/null || true
+          # Bundle the full UCRT64 runtime so every third-party DLL Ardour
+          # links against is present too (hand-picking DLLs has been the
+          # recurring "builds but won't launch" failure mode reported on
+          # the Ardour forum's MSYS2 thread) - merge it into the same tree
+          # so Ardour's relative bin/../share lookups keep working.
+          cp -rn /ucrt64/bin/* "dist/${DIST}/app/bin/" 2>/dev/null || true
+          cp -rn /ucrt64/lib/* "dist/${DIST}/app/lib/" 2>/dev/null || true
+          cp -rn /ucrt64/share/* "dist/${DIST}/app/share/" 2>/dev/null || true
 
-          cat > "dist/${DIST}/RUN-ARDOUR.bat" <<'EOF'
+          ARDOUR_EXE=$(basename "$(ls dist/${DIST}/app/bin/ardour-*.exe | head -1)")
+          cat > "dist/${DIST}/RUN-ARDOUR.bat" <<EOF
           @echo off
-          set PATH=%~dp0ucrt64-runtime\bin;%PATH%
-          start "" "%~dp0gtk2_ardour\ardour.exe"
+          start "" "%~dp0app\\bin\\${ARDOUR_EXE}"
           EOF
 
           cd dist
