@@ -126,6 +126,12 @@ jobs:
           # "stage/ucrt64" - so find the real install root by locating the
           # ucrt64 dir waf actually populated with an ardour9 share tree.
           INSTALL_ROOT=$(find stage -maxdepth 6 -type d -name ardour9 -path "*/share/ardour9" | head -1 | sed 's#/share/ardour9$##')
+          if [ -z "$INSTALL_ROOT" ]; then
+            echo "::error::Could not locate the staged install root (no share/ardour9 found under stage/) - aborting instead of silently packaging a broken zip."
+            find stage -maxdepth 6 -type d
+            exit 1
+          fi
+          echo "Using install root: ${INSTALL_ROOT}"
           cp -r "${INSTALL_ROOT}"/* "dist/${DIST}/app/"
 
           # Bundle the full UCRT64 runtime so every third-party DLL Ardour
@@ -133,9 +139,23 @@ jobs:
           # recurring "builds but won't launch" failure mode reported on
           # the Ardour forum's MSYS2 thread) - merge it into the same tree
           # so Ardour's relative bin/../share lookups keep working.
-          cp -rn /ucrt64/bin/* "dist/${DIST}/app/bin/" 2>/dev/null || true
-          cp -rn /ucrt64/lib/* "dist/${DIST}/app/lib/" 2>/dev/null || true
-          cp -rn /ucrt64/share/* "dist/${DIST}/app/share/" 2>/dev/null || true
+          # mkdir these explicitly first: cp -rn with a multi-file glob
+          # source silently no-ops (errors eaten by 2>/dev/null) if the
+          # destination directory doesn't already exist, which is exactly
+          # how app/share went missing from an earlier build of this zip.
+          mkdir -p "dist/${DIST}/app/bin" "dist/${DIST}/app/lib" "dist/${DIST}/app/share"
+          cp -rn /ucrt64/bin/* "dist/${DIST}/app/bin/"
+          cp -rn /ucrt64/lib/* "dist/${DIST}/app/lib/"
+          cp -rn /ucrt64/share/* "dist/${DIST}/app/share/"
+
+          # Sanity-check the resources waf install is supposed to have
+          # staged are actually in the packaged tree before zipping.
+          for required in "app/share/ardour9/ardour.keys" "app/lib/ardour9/panners" "app/lib/ardour9/backends"; do
+            if [ ! -e "dist/${DIST}/${required}" ]; then
+              echo "::error::Packaged tree is missing ${required} - would produce a build that crashes/fails to launch."
+              exit 1
+            fi
+          done
 
           ARDOUR_EXE=$(basename "$(ls dist/${DIST}/app/bin/ardour-*.exe | head -1)")
           cat > "dist/${DIST}/RUN-ARDOUR.bat" <<EOF
